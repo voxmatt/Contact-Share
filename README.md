@@ -25,6 +25,16 @@ Run:
 
 That builds the app and opens the generated `.app`.
 
+### Photo export smoke test
+
+Run:
+
+```bash
+./scripts/smoke-photo-vcard.sh
+```
+
+That writes a sample vCard to `tmp/smoke-photo.vcf` using the same export code as the app and prints the first part of the file so you can confirm a `PHOTO;ENCODING=b;TYPE=JPEG:` line is present.
+
 ## Manual test flow
 
 1. Launch the app.

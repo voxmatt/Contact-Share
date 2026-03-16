@@ -1,3 +1,4 @@
+import AppKit
 import Contacts
 import SwiftUI
 import UniformTypeIdentifiers
@@ -23,12 +24,19 @@ struct VCardDocument: FileDocument {
 enum VCardExporter {
     static func makeDocument(from snapshot: ContactDetailSnapshot, selectedFieldIDs: Set<String>) throws -> VCardDocument {
         let contact = CNMutableContact()
+        var photoData: Data?
 
         for field in snapshot.sections.flatMap(\.fields) where selectedFieldIDs.contains(field.id) {
+            if case let .photo(data) = field.payload {
+                photoData = data
+            }
             apply(field.payload, to: contact)
         }
 
-        let data = try CNContactVCardSerialization.data(with: [contact])
+        var data = try CNContactVCardSerialization.data(with: [contact])
+        if let photoData {
+            data = try VCardPhotoEmbedder.embedPhoto(photoData, into: data)
+        }
         return VCardDocument(data: data)
     }
 
@@ -101,5 +109,61 @@ enum VCardExporter {
         case let .photo(data):
             contact.imageData = data
         }
+    }
+}
+
+private enum VCardPhotoEmbedder {
+    static func embedPhoto(_ originalImageData: Data, into vCardData: Data) throws -> Data {
+        guard
+            let vCard = String(data: vCardData, encoding: .utf8),
+            let image = NSImage(data: originalImageData),
+            let jpegData = jpegData(for: image)
+        else {
+            return vCardData
+        }
+
+        let photoLine = foldedPhotoLine(for: jpegData)
+        let newline = vCard.contains("\r\n") ? "\r\n" : "\n"
+        let endMarker = "\(newline)END:VCARD"
+
+        guard let range = vCard.range(of: endMarker) else {
+            return vCardData
+        }
+
+        let updated = vCard.replacingCharacters(in: range, with: "\(newline)\(photoLine)\(endMarker)")
+        return Data(updated.utf8)
+    }
+
+    private static func jpegData(for image: NSImage) -> Data? {
+        guard
+            let tiffData = image.tiffRepresentation,
+            let bitmap = NSBitmapImageRep(data: tiffData)
+        else {
+            return nil
+        }
+
+        return bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.9])
+    }
+
+    private static func foldedPhotoLine(for imageData: Data) -> String {
+        let base64 = imageData.base64EncodedString()
+        let prefix = "PHOTO;ENCODING=b;TYPE=JPEG:"
+        let firstLineCapacity = max(1, 75 - prefix.count)
+        let continuationCapacity = 74
+
+        var lines: [String] = []
+        var index = base64.startIndex
+        var isFirstLine = true
+
+        while index < base64.endIndex {
+            let length = isFirstLine ? firstLineCapacity : continuationCapacity
+            let endIndex = base64.index(index, offsetBy: length, limitedBy: base64.endIndex) ?? base64.endIndex
+            let chunk = String(base64[index..<endIndex])
+            lines.append(isFirstLine ? prefix + chunk : " " + chunk)
+            index = endIndex
+            isFirstLine = false
+        }
+
+        return lines.joined(separator: "\r\n")
     }
 }
