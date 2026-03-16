@@ -1,0 +1,36 @@
+# macOS
+.DS_Store
+
+# Xcode user data
+xcuserdata/
+*.xcuserdatad/
+*.xcuserstate
+
+# Xcode build products
+build/
+DerivedData/
+.build/
+
+# Swift Package Manager
+Packages/
+Package.resolved
+
+# Playground artifacts
+timeline.xctimeline
+playground.xcworkspace
+
+# Test and result bundles
+*.xcresult
+*.xccrashpoint
+
+# Local app archives and exports
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.mobileprovision
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
